@@ -69,10 +69,10 @@ func TestOrderedMap(t *testing.T) {
 	// Values method
 	values := o.Values()
 	expectedValues := map[string]interface{}{
-		"number": 4,
-		"string": "x",
+		"number":  4,
+		"string":  "x",
 		"strings": []string{"t", "u"},
-		"mixed": []interface{}{ 1, "1" },
+		"mixed":   []interface{}{1, "1"},
 	}
 	if !reflect.DeepEqual(values, expectedValues) {
 		t.Error("Values method returned unexpected map")
@@ -593,5 +593,31 @@ func TestOrderedMap_empty_map(t *testing.T) {
 		t.Error("Empty map does not serialise to json correctly")
 		t.Error("Expect", srcStr)
 		t.Error("Got", marshalledStr)
+	}
+}
+
+func TestEncodeNoNewline(t *testing.T) {
+	tests := []struct {
+		input      interface{}
+		escapeHTML bool
+		expected   string
+	}{
+		{"test", true, "\"test\""},
+		{"<>&", false, "\"<>&\""},
+		{"<>&", true, "\"\\u003c\\u003e\\u0026\""},
+		{123, true, "123"},
+	}
+
+	for _, tt := range tests {
+		b, err := encodeNoNewline(tt.input, tt.escapeHTML)
+		if err != nil {
+			t.Errorf("encodeNoNewline error: %v", err)
+		}
+		if len(b) > 0 && b[len(b)-1] == '\n' {
+			t.Errorf("encodeNoNewline output ends with newline: %q", string(b))
+		}
+		if string(b) != tt.expected {
+			t.Errorf("For input %v with escapeHTML=%v: expected %q, got %q", tt.input, tt.escapeHTML, tt.expected, string(b))
+		}
 	}
 }
