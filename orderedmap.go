@@ -242,24 +242,40 @@ func decodeSlice(dec *json.Decoder, s []interface{}, escapeHTML bool) error {
 	}
 }
 
+func encodeNoNewline(v interface{}, escapeHTML bool) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(escapeHTML)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	// 末尾の改行（'\n'）を削除
+	data := buf.Bytes()
+	if len(data) > 0 && data[len(data)-1] == '\n' {
+		data = data[:len(data)-1]
+	}
+	return data, nil
+}
+
 func (o OrderedMap) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteByte('{')
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(o.escapeHTML)
 	for i, k := range o.keys {
 		if i > 0 {
 			buf.WriteByte(',')
 		}
-		// add key
-		if err := encoder.Encode(k); err != nil {
+		keyBytes, err := encodeNoNewline(k, o.escapeHTML)
+		if err != nil {
 			return nil, err
 		}
+		buf.Write(keyBytes)
 		buf.WriteByte(':')
-		// add value
-		if err := encoder.Encode(o.values[k]); err != nil {
+
+		valueBytes, err := encodeNoNewline(o.values[k], o.escapeHTML)
+		if err != nil {
 			return nil, err
 		}
+		buf.Write(valueBytes)
 	}
 	buf.WriteByte('}')
 	return buf.Bytes(), nil
