@@ -375,7 +375,7 @@ func TestUnmarshalJSONDuplicateKeys(t *testing.T) {
 	vislice, _ := o.Get("b")
 	_ = vislice.([]interface{})
 	vival, _ := o.Get("c")
-	_ = vival.(float64)
+	_ = vival.(json.Number)
 
 	vimap, _ = o.Get("d")
 	m := vimap.(OrderedMap)
@@ -504,8 +504,31 @@ func TestUnmarshalJSONStruct(t *testing.T) {
 	x, ok := v.Data.Get("x")
 	if !ok {
 		t.Errorf("missing expected key")
-	} else if x != float64(1) {
+	} else if x != json.Number("1") {
 		t.Errorf("unexpected value: %#v", x)
+	}
+}
+
+func TestUnmarshalJSONNumberPrecision(t *testing.T) {
+	// numbers must survive a round-trip verbatim, even beyond float64 precision
+	input := `{"a":9007199254740993,"b":{"big":18446744073709551615},"c":[123456789012345678901234567890,1.0],"d":0.1}`
+
+	o := New()
+	if err := json.Unmarshal([]byte(input), &o); err != nil {
+		t.Fatalf("JSON unmarshal error: %v", err)
+	}
+
+	if v, _ := o.Get("a"); v != json.Number("9007199254740993") {
+		t.Errorf("unexpected value: %#v", v)
+	}
+
+	out, err := json.Marshal(o)
+	if err != nil {
+		t.Fatalf("JSON marshal error: %v", err)
+	}
+
+	if string(out) != input {
+		t.Errorf("round-trip mismatch:\n got: %s\nwant: %s", out, input)
 	}
 }
 
@@ -547,7 +570,15 @@ func TestOrderedMap_Sort(t *testing.T) {
 	o := New()
 	json.Unmarshal([]byte(s), &o)
 	o.Sort(func(a *Pair, b *Pair) bool {
-		return a.value.(float64) > b.value.(float64)
+		na, err := a.value.(json.Number).Int64()
+		if err != nil {
+			t.Fatalf("parsing number: %v", err)
+		}
+		nb, err := b.value.(json.Number).Int64()
+		if err != nil {
+			t.Fatalf("parsing number: %v", err)
+		}
+		return na > nb
 	})
 
 	// Check the root keys

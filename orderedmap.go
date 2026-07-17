@@ -107,12 +107,13 @@ func (o *OrderedMap) UnmarshalJSON(b []byte) error {
 	if o.values == nil {
 		o.values = map[string]interface{}{}
 	}
-	err := json.Unmarshal(b, &o.values)
-	if err != nil {
+	valuesDec := json.NewDecoder(bytes.NewReader(b))
+	valuesDec.UseNumber()
+	if err := valuesDec.Decode(&o.values); err != nil {
 		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
-	if _, err = dec.Token(); err != nil { // skip '{'
+	if _, err := dec.Token(); err != nil { // skip '{'
 		return err
 	}
 	o.keys = make([]string, 0, len(o.values))
