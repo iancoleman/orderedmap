@@ -334,6 +334,24 @@ func TestUnmarshalJSON(t *testing.T) {
 	}
 }
 
+func TestLastKeyOrderAcrossCompactions(t *testing.T) {
+	src := `{"":1,"b":2,"":3,"b":4,"b":5,"":6,"c":{"x":1,"y":2,"x":3},"b":7}`
+	m := New()
+	if err := json.Unmarshal([]byte(src), m); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.Keys(), []string{"", "c", "b"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("keys = %q, want %q", got, want)
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(b), `{"":6,"c":{"y":2,"x":3},"b":7}`; got != want {
+		t.Fatalf("JSON = %s, want %s", got, want)
+	}
+}
+
 func TestUnmarshalJSONDuplicateKeys(t *testing.T) {
 	s := `{
 		"a": [{}, []],

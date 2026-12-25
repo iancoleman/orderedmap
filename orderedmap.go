@@ -120,28 +120,23 @@ func (o *OrderedMap) UnmarshalJSON(b []byte) error {
 }
 
 func decodeOrderedMap(dec *json.Decoder, o *OrderedMap) error {
-	hasKey := make(map[string]bool, len(o.values))
+	last := make(map[string]int, len(o.values))
 	for {
 		token, err := dec.Token()
 		if err != nil {
 			return err
 		}
 		if delim, ok := token.(json.Delim); ok && delim == '}' {
+			o.keys = compactKeys(o.keys, last)
 			return nil
 		}
 		key := token.(string)
-		if hasKey[key] {
-			// duplicate key
-			for j, k := range o.keys {
-				if k == key {
-					copy(o.keys[j:], o.keys[j+1:])
-					break
-				}
-			}
-			o.keys[len(o.keys)-1] = key
-		} else {
-			hasKey[key] = true
-			o.keys = append(o.keys, key)
+		last[key] = len(o.keys)
+		o.keys = append(o.keys, key)
+		// Bound temporary space by the number of distinct keys. Each
+		// intermediate pass discards at least half the entries it visits.
+		if len(o.keys) >= 2*len(last) {
+			o.keys = compactKeys(o.keys, last)
 		}
 
 		token, err = dec.Token()
@@ -185,6 +180,25 @@ func decodeOrderedMap(dec *json.Decoder, o *OrderedMap) error {
 			}
 		}
 	}
+}
+
+// compactKeys keeps the last occurrence of each key in input order.
+// Update the positions in case decoding continues after this pass.
+func compactKeys(keys []string, last map[string]int) []string {
+	if len(keys) == len(last) {
+		return keys
+	}
+	out := keys[:0]
+	for i, key := range keys {
+		if last[key] == i {
+			last[key] = len(out)
+			out = append(out, key)
+		}
+	}
+	for i := len(out); i < len(keys); i++ {
+		keys[i] = ""
+	}
+	return out
 }
 
 func decodeSlice(dec *json.Decoder, s []interface{}, escapeHTML bool) error {
